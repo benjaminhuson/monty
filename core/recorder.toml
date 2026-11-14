@@ -1,0 +1,24 @@
+# What the event store leaves out. Patterns are shell-style globs (fnmatch).
+# Tune this after a few days of recording, once it's clear which entities are noisy.
+
+# Hours between full snapshots of every entity. Replay starts from the latest
+# snapshot before the requested time, so this bounds how far it has to walk.
+snapshot_interval_hours = 6
+
+[exclude]
+# Entities never recorded at all.
+entities = []
+
+# Attributes never recorded on any entity. A change that only touches these is
+# dropped entirely.
+attributes = [
+    "access_token",              # cameras rotate this every few minutes; it also grants image access
+    "entity_picture",            # media players: a proxy URL that changes with every track
+    "media_position",            # Sonos and TVs: ticks constantly while playing
+    "media_position_updated_at",
+]
+
+[throttle]
+# Minimum seconds between attribute-only changes for matching entities.
+# State changes (on/off, heat/idle) are never throttled.
+# "sensor.*_signal_strength" = 300
