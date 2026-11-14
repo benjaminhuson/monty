@@ -13,8 +13,24 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 CORE_ROOT = REPO_ROOT / "core"
 
 
+DEFAULT_HOST = "127.0.0.1"  # no API auth yet, so localhost unless told otherwise
+DEFAULT_PORT = 8765
+
+
 class ConfigError(RuntimeError):
     pass
+
+
+def load_env(env_file: Path | None = None) -> None:
+    load_dotenv(env_file or REPO_ROOT / ".env", override=False)
+
+
+def api_address() -> tuple[str, int]:
+    """Where Monty's own API listens (MONTY_HOST, MONTY_PORT)."""
+    load_env()
+    return os.environ.get("MONTY_HOST", DEFAULT_HOST), int(
+        os.environ.get("MONTY_PORT", DEFAULT_PORT)
+    )
 
 
 @dataclass(frozen=True)
@@ -26,7 +42,7 @@ class Settings:
 
 
 def load_settings(env_file: Path | None = None) -> Settings:
-    load_dotenv(env_file or REPO_ROOT / ".env", override=False)
+    load_env(env_file)
     url = os.environ.get("HA_URL", "").strip()
     token = os.environ.get("HA_TOKEN", "").strip()
     if not url or not token:

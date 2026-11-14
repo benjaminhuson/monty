@@ -12,10 +12,31 @@ and has no way to call a service.
 Needs `.env` at the repo root (see `.env.example`).
 
 ```bash
-uv run monty-core rooms          # every room, its devices and live state
+uv run monty-core serve          # record, and serve the API on 127.0.0.1:8765
+uv run monty-core watch          # follow a running serve's live feed, with latency
+uv run monty-core rooms          # one-off: every room, its devices and live state
 uv run monty-core rooms --all    # include diagnostic and config entities
-uv run monty-core record         # stream changes into data/events.sqlite
+uv run monty-core record         # record without the API
 ```
+
+`serve` and `record` both write to `data/events.sqlite`; run one or the other.
+
+## API
+
+Read-only, and no authentication yet, so it binds to localhost unless
+`MONTY_HOST` says otherwise. Interactive docs at `/docs`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /health` | connection state, HA version, last event time |
+| `GET /rooms` | every room with its devices and live entity state (`?all=true` adds diagnostic entities) |
+| `GET /rooms/{area_id}` | one room; `unassigned` for devices with no area |
+| `GET /entities/{entity_id}` | live state plus area and device |
+| `GET /history/{entity_id}/at?t=` | recorded state at a time (ISO 8601 or unix seconds) |
+| `GET /history/{entity_id}/changes?start=&end=` | stored changes in a window, with HA context |
+| `WS /ws` | a `hello`, then `state_changed`, `connection`, `snapshot` and `registries_updated` messages |
+
+Times without a timezone are read as local time.
 
 ## Event store
 
