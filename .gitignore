@@ -24,5 +24,8 @@ __pycache__/
 node_modules/
 dist/
 
+# Claude Code session worktrees (each is its own checkout)
+.claude/worktrees/
+
 # OS
 .DS_Store

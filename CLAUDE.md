@@ -350,7 +350,8 @@ live HA instance. Read-only phases make that safe.
   screenshots of milestones into `docs/`.
 - All work happens in Claude Code on Ben's Mac, one session per strand of work
   (floor plan, HA rebuild, twin and so on). Cloud sessions can't reach HA on the LAN,
-  and the token stays local.
+  and the token stays local. Worktree sessions are fine: `monty-core` always reads
+  `.env` and writes the event store in the main checkout, never the worktree.
 - The `monty` token lives in `.env`. Ben puts it there himself; never ask for it in
   chat.
 

@@ -9,7 +9,9 @@ and has no way to call a service.
 
 ## Run
 
-Needs `.env` at the repo root (see `.env.example`).
+Needs `.env` at the repo root (see `.env.example`). Run from a git worktree, it still
+reads `.env` and writes `data/events.sqlite` in the main checkout, so every session
+shares one token and one history.
 
 ```bash
 uv run monty-core serve          # record, and serve the API on 127.0.0.1:8765
