@@ -29,15 +29,26 @@ One name for everything: the platform, the voice and the twin are all "Monty".
 Keep the persona in one prompt file (`brain/persona.md`) so it can be tuned without
 touching code.
 
-## Current environment (as of 14 Nov 2026)
+## Current environment (as of 15 Nov 2026, before the planned rebuild)
+
+This describes the existing install. Ben plans to rebuild HA from scratch (see
+Phase 0), so expect names, entity IDs and areas to change.
 
 - Home Assistant OS, core 2026.9.3, on a Raspberry Pi 4.
 - URL on the LAN: `http://192.168.1.198:8123`
-- Radio: Home Assistant SkyConnect (Zigbee / Thread), Silicon Labs Multiprotocol app.
+- Zigbee: a SONOFF Zigbee 3.0 USB Dongle Plus MG24 (`Dongle-PMG24`) is the active ZHA
+  coordinator, but **no device has joined it yet**. The previous coordinator (the
+  SkyConnect, listed in ZHA as "Home Assistant Connect ZBT-1") is disabled, and the
+  SkyConnect itself looks unplugged (its firmware entity is unavailable). The Silicon
+  Labs Multiprotocol app is still installed.
 - Apps already installed: Matter Server, ESPHome Device Builder, UniFi Network
-  Application, TasmoAdmin.
+  Application, TasmoAdmin, Silicon Labs Multiprotocol.
+- Integrations with devices: Hive, Tuya (the official integration, which is cloud
+  based), Blink, Sonos, Yale Smart Alarm, ZHA, Life360, Cast, LG webOS, IPP printers,
+  DLNA, Met.no and the HA mobile app.
 - Voice pieces already present: one `stt`, one `tts`, one `conversation` entity.
-- About 95 real devices, about 350 entities.
+- 86 real devices, 356 entities. No automations, scripts, scenes or helpers, so a
+  rebuild loses no configuration.
 
 ### Device inventory, by layer
 
@@ -49,7 +60,7 @@ touching code.
 | Audio | 7 Sonos: Move 2, Play:1, Beam, Era 100, One x2, Roam 2 | Monty's voice output for most rooms. |
 | Screens | LG webOS TV, Philips Android TV x2, Bush TV, Chromecast Ultra | |
 | Security | Yale Smart Alarm, 18 Blink cameras incl. doorbell, 4 Blink sync modules | 5 `alarm_control_panel` entities. Blink is cloud and battery based: slow motion events, no live tracking. |
-| Sensors | Aqara motion sensor and Aqara door sensor, both in the Office | The only real presence sensors in the house. |
+| Sensors | Aqara motion sensor and Aqara door sensor, both in the Office | The only real presence sensors in the house, and **offline**: both are still paired to the old coordinator and need re-pairing to the SONOFF. Three more Aqara devices (Sitting Room temperature, Porch temperature, Office switch) are disabled. |
 | Network | UniFi, 2 Samsung phones with the HA app | 5 `device_tracker`, only 1 `person` entity configured. |
 | Other | HP and Epson printers | |
 
@@ -63,12 +74,24 @@ Garage, Workshop, Front Garden, Back Garden.
 "Living Room", "Sitting Room" and "Lounge" may overlap. Confirm the real room list
 with Ben before building the area map.
 
+HA areas that exist today (14): Conservatory, Dining Room, Downstairs Landing, Garden,
+Kitchen, Living Room, Master Bedroom (id `bedroom`), Matilda Bedroom, Office, Oliver
+Bedroom, Outdoor, Porch, Portable, Sitting Room. No floors are defined. "Lounge"
+appears in device names but is not an area.
+
 ### Known problems to fix first
 
-1. Most devices have no HA area assigned: every camera, most radiator valves, all the
-   Hive bulbs. The twin places things by area, so this blocks Phase 2.
+All of these are expected to be fixed by the rebuild rather than one by one.
+
+1. 57 of 86 real devices have no HA area: every camera, most radiator valves, all the
+   Hive bulbs. Conservatory and Porch have nothing assigned. The twin places things by
+   area, so this blocks Phase 2.
 2. Only one `person` entity exists. Presence by person needs one per household member.
-3. Presence sensing exists in one room only.
+3. No presence sensing works today: the two Office Aqara sensors are offline (see
+   above).
+4. Many devices are unavailable: 10 of 12 lights, all the Sonos speakers, the Yale
+   alarm, 22 of 58 switches and 4 of 5 device trackers.
+5. Names don't match rooms. For example, "Top Landing Lamp" is `light.lounge_lamp`.
 
 ## Architecture
 
@@ -153,7 +176,8 @@ meaningless otherwise.
   - 14 Nov 2026: `monty` exists and is currently an **administrator**
     (`monty-core rooms` prints which). Everything works as admin. Not yet tested as
     non-admin: turn Administrator off in HA, rerun `monty-core rooms`, and record
-    the result here.
+    the result here. The rebuild is the natural time: create `monty` as non-admin
+    first and only promote it if a registry command is refused.
 
 ## Safety rules (not optional)
 
@@ -195,6 +219,32 @@ Each phase ends with something that works on its own.
 - Done when: the registry export shows no real device without an area.
 - Only the `monty` token blocks Phase 1. Area assignment, the room list and `person`
   entities can happen alongside it; they block `GET /rooms` and Phase 2.
+
+#### Plan: rebuild HA from scratch
+
+Planned in Nov 2026, not done yet. The existing install has no automations, scripts,
+scenes or helpers, and Monty's history only started on 14 Nov, so a clean rebuild is
+cheap now and gets more expensive later (it changes entity IDs, which breaks
+continuity in the event store).
+
+1. Before wiping: take a full HA backup and keep a copy off the Pi. Collect the
+   logins for every cloud integration (Blink and Hive will ask for 2FA). Export a
+   device inventory with Monty's read-only client into an ignored folder, never the
+   repo, since it holds names and IPs.
+2. Measure the house and settle the room list and floors first, so HA areas match the
+   floor plan the twin uses.
+3. Fresh HAOS, booting the Pi from a USB SSD rather than an SD card.
+4. Create floors and areas before adding any integration.
+5. ZHA on the SONOFF only, with the dongle on a USB extension cable away from the
+   Pi's USB 3 ports. Re-pair the Aqara sensors. No Silicon Labs Multiprotocol: the
+   SkyConnect gets Thread-only firmware for Matter later, or is retired.
+6. Add integrations one at a time, assigning an area and fixing the name of each
+   device as it appears. Find out why each unavailable device was offline. Decide
+   whether Tuya stays on the cloud integration or moves to local control.
+7. A `person` for each household member, with their phones linked.
+8. The `monty` user, non-admin first (see above), and a new token in `.env`.
+9. Monty side: archive the old `data/events.sqlite`, start a fresh store, and run
+   `monty-core rooms`. Done when "Unassigned" is empty.
 
 ### Phase 1: Core
 - HA WebSocket client with reconnect, state mirror, registry sync (including the
@@ -263,6 +313,7 @@ Decided:
 - The Pi 4 stays as the HA box.
 - A small mini PC runs Monty (core, brain, twin server) under Docker Compose.
 - Presence pilot: 3 x HLK-LD2450, 3 x ESP32 boards, 5 V supplies.
+- Zigbee: the SONOFF Dongle Plus MG24, on Zigbee only. Already owned.
 
 Not decided:
 - Which mini PC. An Intel N100-class box is the working assumption.
@@ -276,7 +327,8 @@ live HA instance. Read-only phases make that safe.
 
 1. The definitive room list and which floor each room is on.
 2. Floor plans or a scan for the house model: does anything exist already?
-3. Is the Tuya integration cloud or local? It affects how fast socket state updates.
+3. Tuya is on the official integration, which is cloud based. Move to local control
+   during the rebuild? It affects how fast socket state updates.
 4. Should Monty be reachable from outside the house, or LAN only? Assume LAN only.
 5. How long to keep history. Assume forever until disk says otherwise.
 6. May presence and `person` data be sent to the Anthropic API? Needed before
@@ -296,17 +348,19 @@ live HA instance. Read-only phases make that safe.
   details here were verified in November 2026 and these projects move quickly.
 - This may become a Huson DIY video series, so keep the repo presentable and take
   screenshots of milestones into `docs/`.
+- All work happens in Claude Code on Ben's Mac, one session per strand of work
+  (floor plan, HA rebuild, twin and so on). Cloud sessions can't reach HA on the LAN,
+  and the token stays local.
+- The `monty` token lives in `.env`. Ben puts it there himself; never ask for it in
+  chat.
 
-## First task
+## Status
 
-Start Phase 1.
-
-1. `git init`, with a `.gitignore` covering `.env` and `fixtures/raw/` in the first
-   commit.
-2. Scaffold `core/` and write the HA WebSocket client.
-3. Start writing events to the store straight away.
-4. Print a table of rooms, devices and live state to the terminal. Devices with no
-   area show as "Unassigned".
-
-Only the `monty` token blocks this. Ben puts it in `.env` himself; never ask for it
-in chat. Ask how far Phase 0 has got, but don't wait for every area to be assigned.
+- **Phase 1: done (14 Nov 2026).** `core/` has the read-only HA client, house mirror,
+  event store, REST API and WebSocket feed (see `core/README.md`). A light toggled in
+  HA reached `monty-core watch` within milliseconds. `GET /rooms` works but still
+  shows most devices as Unassigned until Phase 0 is finished.
+- **Phase 0: in progress.** The HA rebuild is planned (above).
+- **Next:** Ben measures the house for the floor plan (`house/floorplan.yaml`, room
+  outlines in metres per floor, plus planned sensor positions), then the HA rebuild,
+  then Phase 2.
